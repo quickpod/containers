@@ -48,6 +48,13 @@ fi
 
 /usr/sbin/sshd -D &
 
-nohup "$JUPYTER_BIN" --allow-root --ip 0.0.0.0 --NotebookApp.token='' --notebook-dir /workspace/ComfyUI --NotebookApp.allow_origin=* --NotebookApp.allow_remote_access=1 --ServerApp.certfile="$SSL_DIR/cert.crt" --ServerApp.keyfile="$SSL_DIR/cert.key" &
+# JupyterLab runs as root: never without a token. QuickPod passes JUPYTER_PASSWORD (the pod's id);
+# without it a random token is generated and written to /workspace/CREDENTIALS.txt.
+if [ -z "${JUPYTER_PASSWORD:-}" ]; then
+    JUPYTER_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
+    echo "Generated JupyterLab token: $JUPYTER_PASSWORD"
+fi
+( umask 077; echo "JUPYTER_TOKEN=$JUPYTER_PASSWORD" > /workspace/CREDENTIALS.txt )
+nohup "$JUPYTER_BIN" --allow-root --ip 0.0.0.0 --ServerApp.token="$JUPYTER_PASSWORD" --notebook-dir /workspace/ComfyUI --NotebookApp.allow_origin=* --NotebookApp.allow_remote_access=1 --ServerApp.certfile="$SSL_DIR/cert.crt" --ServerApp.keyfile="$SSL_DIR/cert.key" &
 
 exec "$PYTHON_BIN" /workspace/ComfyUI/main.py --listen --tls-keyfile "$SSL_DIR/cert.key" --tls-certfile "$SSL_DIR/cert.crt"

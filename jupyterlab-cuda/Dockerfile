@@ -1,10 +1,11 @@
-# 12.4.1 4.3.1-py3.10.12-cuda12.4-cudnn9.1-ubuntu22.04
-# 12.6.2 4.3.1-py3.10.12-cuda12.6-cudnn9.5-ubuntu22.04
-# 11.8.0 4.3.1-py3.10.12-cuda11.8-cudnn8.9-ubuntu22.04
-ARG CUDA_VERSION="12.6.2"
+# Tags (2026-12-08): quickpod/jupyterlab:4.6.7-py3.10.12-cuda<X.Y>-cudnn-ubuntu22.04, one per CUDA minor line,
+# each on that line's latest patch: 11.8.0 (cuDNN 8), 12.4.1, 12.6.3, 12.9.1, 13.0.2 (cuDNN 9).
+# Stay on the template's own minor line: the base image declares NVIDIA_REQUIRE_CUDA, so a newer
+# minor (13.5) would be refused by hosts whose driver does not support it.
+ARG CUDA_VERSION="12.6.3"
 ARG CUDNN_VERSION=""
 ARG UBUNTU_VERSION="22.04"
-ARG DOCKER_FROM=nvidia/cuda:${CUDA_VERSION}${CUDNN_VERSION:+-cudnn$CUDNN_VERSION}-devel-ubuntu${UBUNTU_VERSION}
+ARG DOCKER_FROM=nvidia/cuda:${CUDA_VERSION}-cudnn${CUDNN_VERSION}-devel-ubuntu${UBUNTU_VERSION}
 
 # Base NVidia CUDA Ubuntu image
 FROM $DOCKER_FROM AS base
@@ -70,17 +71,18 @@ RUN echo "PATH=/usr/local/cuda/bin:${PATH}" >> /etc/environment && \
     ln -s /usr/local/cuda/bin/nvcc /usr/bin/nvcc
 
 # Copy and convert start-ssh-only.sh
-COPY --chmod=755 start-ssh-only.sh /start.sh
-RUN dos2unix /start.sh
+COPY start-ssh-only.sh /start.sh
+RUN dos2unix /start.sh && chmod 755 /start.sh
 
 # Set up workspace and run initialization script
 WORKDIR /workspace
-# Set root password and grant sudo rights
-RUN echo "root:root" | chpasswd && \
+# No root password (key-only SSH); passwordless sudo
+RUN usermod -p "*" root && printf "PasswordAuthentication no\nPermitRootLogin prohibit-password\n" > /etc/ssh/sshd_config.d/10-quickpod.conf && \
     echo "ALL ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
 # Add Jupyter Notebook with root privileges
-RUN pip3 install jupyterlab
+ARG JUPYTERLAB_VERSION=4.6.7
+RUN pip3 install --no-cache-dir "jupyterlab==${JUPYTERLAB_VERSION}" ipywidgets && jupyter lab --version
     
 EXPOSE 8888
 

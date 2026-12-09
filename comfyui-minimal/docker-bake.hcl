@@ -1,5 +1,5 @@
 variable "COMFYUI_VERSION" {
-    default = "0.14.2"
+    default = "0.47.0"
 }
 
 variable "REGISTRY" {
