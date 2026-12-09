@@ -13,21 +13,22 @@ WORKDIR /workspace/ComfyUI
 RUN git clone --depth 1 --branch v${COMFYUI_VERSION} https://github.com/Comfy-Org/ComfyUI .
 
 # comfyui requirements
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python -m venv ./venv && \
+# (no BuildKit cache mounts: the build box runs the classic builder)
+ARG JUPYTERLAB_VERSION=4.6.7
+RUN python -m venv ./venv && \
     . ./venv/bin/activate && \
-    pip install -r requirements.txt && \
-    pip install jupyterlab
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir "jupyterlab==${JUPYTERLAB_VERSION}" && \
+    python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda)"
 
 # comfyui manager
-RUN --mount=type=cache,target=/root/.cache/pip \
-    . ./venv/bin/activate && \
-    git -C ./custom_nodes clone https://github.com/ltdrdata/ComfyUI-Manager.git && \
-    cd custom_nodes/ComfyUI-Manager && pip install -r requirements.txt
+RUN . ./venv/bin/activate && \
+    git -C ./custom_nodes clone --depth 1 https://github.com/Comfy-Org/ComfyUI-Manager.git && \
+    cd custom_nodes/ComfyUI-Manager && pip install --no-cache-dir -r requirements.txt
 
-COPY --chmod=+x ./scripts/* ./
+COPY ./scripts/* ./
 
-RUN sed -i 's/\r$//' /workspace/ComfyUI/*.sh && \
+RUN sed -i "s/\r$//" /workspace/ComfyUI/*.sh && chmod +x /workspace/ComfyUI/*.sh && \
     bash -e ./setup-ssh.sh
 
 CMD ["/workspace/ComfyUI/start.sh"]
